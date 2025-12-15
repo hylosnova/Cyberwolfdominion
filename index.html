@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>CYBER WOLF DOMINION</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/simple-peer/9.11.1/simplepeer.min.js"></script>
+<style>
+:root{--accent:#00e5ff;--accent2:#ff00aa;--danger:#ef4444;--success:#10b981;--online:#00ff9d;--bg:#000;--card:rgba(17,24,39,0.95)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Orbitron','Rajdhani',sans-serif;background:var(--bg);color:#fff;min-height:100vh;overflow:hidden;position:relative}
+
+/* LOADING */
+#loading-screen{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:99999}
+.loading-logo{font-size:8rem;font-weight:900;letter-spacing:15px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 0 40px var(--accent),0 0 80px var(--accent2);animation:pulse 2s infinite}
+.loading-text{margin-top:30px;font-size:2rem;letter-spacing:8px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.loading-bar{width:80%;max-width:500px;height:6px;background:rgba(0,229,255,0.3);margin-top:40px;border-radius:4px;overflow:hidden;box-shadow:0 0 30px var(--accent)}
+.loading-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));animation:load 3s forwards}
+@keyframes load{to{width:100%}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+
+/* AUTH */
+.auth-card{width:92%;max-width:420px;margin:40px auto;background:var(--card);border-radius:20px;padding:30px;border:2px solid var(--accent);box-shadow:0 0 60px rgba(0,229,255,0.5);position:relative;overflow:hidden}
+.auth-card::before{content:'';position:absolute;inset:-2px;background:linear-gradient(45deg,var(--accent),var(--accent2));z-index:-1;animation:borderRotate 8s linear infinite;border-radius:20px}
+@keyframes borderRotate{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+.auth-header h1{font-size:3.5rem;letter-spacing:10px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 0 40px var(--accent)}
+.tab-switch button.active{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#000}
+.input-group{position:relative;margin:25px 0}
+.input-group input{width:100%;padding:16px 0;background:transparent;border:none;border-bottom:2px solid #333;color:#fff;font-size:1.2rem;transition:.4s}
+.input-group label{position:absolute;top:16px;left:0;color:#666;transition:.4s;pointer-events:none}
+.input-group input:focus+label,.input-group input:valid+label{top:-14px;font-size:0.9rem;color:var(--accent2)}
+.neon-line{position:absolute;bottom:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:.6s;box-shadow:0 0 20px var(--accent)}
+.input-group input:focus~.neon-line{width:100%}
+.auth-btn{width:100%;padding:18px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#000;border:none;border-radius:12px;font-size:1.5rem;font-weight:900;cursor:pointer;transition:.5s}
+.auth-btn:hover{transform:translateY(-6px);box-shadow:0 15px 60px var(--accent2)}
+.auth-btn.danger{background:linear-gradient(90deg,#ef4444,#dc2626)}
+
+/* DASHBOARD */
+.container{padding:15px;display:none;flex-direction:column;gap:20px}
+.card{background:var(--card);border-radius:16px;padding:20px;border:1px solid var(--accent);box-shadow:0 8px 30px rgba(0,229,255,0.2)}
+.chat-messages{height:55vh;overflow-y:auto;background:#0b1426;border-radius:14px;padding:14px;border:1px solid rgba(0,229,255,0.4)}
+.chat-message{display:flex;align-items:flex-end;gap:10px;margin-bottom:14px}
+.chat-message.self{flex-direction:row-reverse}
+.chat-message img{width:38px;height:38px;border-radius:50%;border:2px solid var(--accent)}
+.msg-content{max-width:75%;padding:10px 16px;border-radius:16px}
+.chat-message.self .msg-content{background:linear-gradient(135deg,var(--accent2),#c8008c);color:white}
+.chat-message.other .msg-content{background:#1e293b;border:1px solid rgba(0,229,255,0.5)}
+.rank-glow-6{animation:omegaPulse 1.8s infinite;text-shadow:0 0 20px #ef4444,0 0 40px #ef4444,0 0 80px #ef4444}
+.rank-tag.rank-glow-6{background:#ef4444;color:#000;padding:3px 10px;border-radius:10px}
+@keyframes omegaPulse{0%,100%{text-shadow:0 0 20px #ef4444}50%{text-shadow:0 0 40px #ef4444,0 0 80px #ef4444,0 0 120px #ef4444}}
+
+/* RADIO */
+#voice-radio .ptt-btn{width:120px;height:120px;border-radius:50%;background:radial-gradient(#ef4444,#911b1b);border:5px solid #ef4444;box-shadow:0 0 50px #ef4444;font-size:1.4rem;font-weight:900;color:white;transition:all .3s ease;animation:pttIdle 2s infinite}
+#voice-radio.transmitting .ptt-btn{background:radial-gradient(#00ff9d,#059669);border-color:#00ff9d;box-shadow:0 0 70px #00ff9d;animation:pttTransmit 0.5s infinite}
+#waveform{width:280px;height:90px;border:2px solid var(--accent);border-radius:12px;background:#000;box-shadow:0 0 20px var(--accent)}
+@keyframes pttIdle{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes pttTransmit{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+
+/* NOTIF */
+#notif-container{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:12px}
+.notif{padding:16px 24px;border-radius:12px;color:white;font-weight:900;letter-spacing:1px;box-shadow:0 10px 40px rgba(0,0,0,0.6);animation:notifIn .6s forwards,notifOut .6s 3.5s forwards}
+@keyframes notifIn{to{transform:translateX(0);opacity:1}}
+@keyframes notifOut{to{transform:translateX(150%);opacity:0}}
+.notif.success{background:linear-gradient(135deg,#10b981,#059669)}
+.notif.danger{background:linear-gradient(135deg,#ef4444,#dc2626)}
+.notif.info{background:linear-gradient(135deg,var(--accent),var(--accent2))}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading-screen">
+  <div class="loading-logo">CWD</div>
+  <div class="loading-text">CYBER WOLF DOMINION</div>
+  <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+</div>
+
+<!-- AUTH -->
+<div class="auth-card" id="auth-container">
+  <div class="auth-header"><h1>CYBER WOLF</h1></div>
+  <div class="tab-switch">
+    <button id="tab-login" class="active">LOGIN</button>
+    <button id="tab-register">REGISTER</button>
+  </div>
+  <div id="login-form">
+    <div class="input-group"><input type="text" id="li-u" required><label>Username</label><div class="neon-line"></div></div>
+    <div class="input-group"><input type="password" id="li-p" required><label>Password</label><div class="neon-line"></div></div>
+    <button class="auth-btn" id="btn-login">MASUK</button>
+  </div>
+  <div id="register-form" style="display:none">
+    <div class="input-group"><input type="text" id="rg-u" required><label>Username</label><div class="neon-line"></div></div>
+    <div class="input-group"><input type="password" id="rg-p" required><label>Password</label><div class="neon-line"></div></div>
+    <div class="input-group"><input type="text" id="rg-d"><label>Display Name (opsional)</label><div class="neon-line"></div></div>
+    <div class="input-group"><input type="file" id="rg-avatar" accept="image/*"><label>Pilih Avatar</label></div>
+    <button class="auth-btn" id="btn-register">GABUNG</button>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="container" id="user-container">
+  <div class="card">
+    <h3>PROFIL</h3>
+    <div style="text-align:center">
+      <img id="user-avatar" src="" style="width:120px;height:120px;border-radius:50%;border:5px solid var(--accent);box-shadow:0 0 40px var(--accent)">
+      <h2 id="user-name" style="margin:15px 0"></h2>
+      <p><strong>Pangkat:</strong> <span id="user-rank" style="color:var(--accent)"></span></p>
+      <input type="file" id="profile-avatar" accept="image/*" style="margin:15px 0">
+      <button class="auth-btn danger" id="btn-logout" style="width:100%">LOGOUT</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>CHAT ANGGOTA</h3>
+    <div class="chat-messages" id="chat-messages"></div>
+    <div style="display:flex;gap:10px;margin-top:10px">
+      <input type="text" id="chat-text" placeholder="Ketik pesan..." style="flex:1;padding:14px;border-radius:12px;background:#1e293b;border:1px solid var(--accent);color:white">
+      <button id="btn-chat" style="padding:14px 24px;background:var(--accent);color:#000;border:none;border-radius:12px;font-weight:900">KIRIM</button>
+    </div>
+  </div>
+
+  <div class="card" id="voice-radio">
+    <h3 style="text-align:center;margin-bottom:16px">
+      RADIO WOLF CHANNEL 
+      <span id="radio-status" style="color:#ef4444;font-size:0.9rem">[OFFLINE]</span>
+    </h3>
+    <div style="text-align:center">
+      <canvas id="waveform" width="280" height="90"></canvas>
+      <div style="margin:30px 0">
+        <button id="ptt-btn" class="ptt-btn">HOLD<br>TO<br>TALK</button>
+        <button id="mute-btn" class="mute-toggle" style="margin-left:15px">MUTE</button>
+      </div>
+      <p style="color:#888;font-size:0.85rem">Tekan & tahan tombol untuk bicara</p>
+      <div class="online-users" id="online-users">
+        <p style="text-align:center;color:#666">Scanning pack...</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>MANAGEMENT ANGGOTA</h3>
+    <div class="member-list" id="member-list"></div>
+  </div>
+</div>
+
+<div id="notif-container"></div>
+
+<script>
+// SUPABASE
+const supabase = Supabase.createClient(
+  process.env.SUPABASE_URL || "https://bgjgqnzuwjuhfctkbyno.supabase.co",
+  process.env.SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJnamdxbnp1d2p1aGZjdGtieW5vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU3NjY0NDMsImV4cCI6MjA4MTM0MjQ0M30.4Pb3aNu7lflE0plma8oSLTLJSLYNs7mSELfGW4RyKo4"
+);
+
+const defaultAvatar = "https://i.imgur.com/9i9m3hI.jpeg";
+const ranks = ["Street Pup","Night Wolf","Shadow Fang","Silver Claw","Alpha Hunter","Beta King","Omega Sovereign"];
+let currentUser = null;
+let channel = null;
+let peers = {};
+let localStream = null;
+let audioContext = null;
+let analyser = null;
+let isTalking = false;
+let isMuted = false;
+
+// LOADING HILANG PASTI
+setTimeout(() => {
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('auth-container').style.display = 'block';
+  document.body.style.overflow = 'auto';
+}, 3000);
+
+// NOTIF
+function showNotif(text, type = "info") {
+  const n = document.createElement('div');
+  n.className = `notif ${type}`;
+  n.textContent = text;
+  document.getElementById('notif-container').appendChild(n);
+  setTimeout(() => n.remove(), 4500);
+}
+
+// AUTH TAB
+document.getElementById('tab-login').onclick = () => {
+  document.getElementById('login-form').style.display = 'block';
+  document.getElementById('register-form').style.display = 'none';
+  document.getElementById('tab-login').classList.add('active');
+  document.getElementById('tab-register').classList.remove('active');
+};
+document.getElementById('tab-register').onclick = () => {
+  document.getElementById('login-form').style.display = 'none';
+  document.getElementById('register-form').style.display = 'block';
+  document.getElementById('tab-register').classList.add('active');
+  document.getElementById('tab-login').classList.remove('active');
+};
+
+// LOGIN
+document.getElementById('btn-login').onclick = async () => {
+  const u = document.getElementById('li-u').value.trim();
+  const p = document.getElementById('li-p').value;
+  if (!u || !p) return showNotif("Isi username & password", "danger");
+  const { data } = await supabase.from('users').select().eq('username', u).single();
+  if (data && data.password === p) {
+    currentUser = data;
+    document.getElementById('auth-container').style.display = 'none';
+    document.getElementById('user-container').style.display = 'flex';
+    updateUserPanel();
+    renderChat();
+    updateMemberList();
+    initVoiceRadio();
+    showNotif("Wolf Pack online!", "success");
+  } else {
+    showNotif("Username atau password salah!", "danger");
+  }
+};
+
+// REGISTER
+document.getElementById('btn-register').onclick = async () => {
+  const u = document.getElementById('rg-u').value.trim();
+  const p = document.getElementById('rg-p').value;
+  const d = document.getElementById('rg-d').value.trim() || u;
+  const file = document.getElementById('rg-avatar').files[0];
+  if (!u || !p) return showNotif("Username & password wajib!", "danger");
+  const { data: exist } = await supabase.from('users').select().eq('username', u);
+  if (exist && exist.length > 0) return showNotif("Username sudah dipakai!", "danger");
+  let avatarUrl = defaultAvatar;
+  if (file) {
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${Date.now()}.${fileExt}`;
+    const { error } = await supabase.storage.from('avatars').upload(fileName, file);
+    if (!error) avatarUrl = supabase.storage.from('avatars').getPublicUrl(fileName).data.publicUrl;
+  }
+  const { data: newUser } = await supabase.from('users').insert({ username: u, password: p, display_name: d, avatar: avatarUrl, rank_index: 0 }).select().single();
+  if (newUser) {
+    currentUser = newUser;
+    document.getElementById('auth-container').style.display = 'none';
+    document.getElementById('user-container').style.display = 'flex';
+    updateUserPanel();
+    renderChat();
+    updateMemberList();
+    initVoiceRadio();
+    showNotif("Selamat bergabung pack!", "success");
+  }
+};
+
+// LOGOUT
+document.getElementById('btn-logout').onclick = () => {
+  currentUser = null;
+  document.getElementById('auth-container').style.display = 'block';
+  document.getElementById('user-container').style.display = 'none';
+  cleanupVoice();
+};
+
+// UPDATE PROFIL
+function updateUserPanel() {
+  document.getElementById('user-name').textContent = currentUser.display_name || currentUser.username;
+  document.getElementById('user-rank').textContent = ranks[currentUser.rank_index];
+  document.getElementById('user-avatar').src = currentUser.avatar || defaultAvatar;
+  if (currentUser.rank_index === 6) document.getElementById('user-rank').classList.add('rank-glow-6');
+}
+
+// AVATAR UPDATE
+document.getElementById('profile-avatar').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const fileExt = file.name.split('.').pop();
+  const fileName = `${currentUser.id}.${fileExt}`;
+  await supabase.storage.from('avatars').upload(fileName, file, { upsert: true });
+  const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(fileName);
+  await supabase.from('users').update({ avatar: publicUrl }).eq('id', currentUser.id);
+  currentUser.avatar = publicUrl;
+  updateUserPanel();
+  showNotif("Avatar diperbarui!", "success");
+});
+
+// CHAT REALTIME
+async function renderChat() {
+  const { data } = await supabase.from('chat_messages').select('*, users(*)').order('created_at', { ascending: true });
+  const cm = document.getElementById('chat-messages');
+  cm.innerHTML = '';
+  data.forEach(c => {
+    const sender = c.users;
+    const isSelf = sender.id === currentUser.id;
+    const glow = sender.rank_index === 6 ? "rank-glow-6" : "";
+    const div = document.createElement('div');
+    div.className = `chat-message ${isSelf ? 'self' : 'other'}`;
+    div.innerHTML = `
+      <img src="${sender.avatar || defaultAvatar}">
+      <div class="msg-content">
+        <b class="${glow}">${sender.display_name || sender.username} <small class="rank-tag ${glow}">[${ranks[sender.rank_index]}]</small></b><br>
+        <span>${c.message}</span>
+      </div>`;
+    cm.appendChild(div);
+  });
+  cm.scrollTop = cm.scrollHeight;
+}
+
+document.getElementById('btn-chat').onclick = async () => {
+  const msg = document.getElementById('chat-text').value.trim();
+  if (msg) {
+    await supabase.from('chat_messages').insert({ user_id: currentUser.id, message: msg });
+    document.getElementById('chat-text').value = '';
+  }
+};
+
+supabase.channel('chat').on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, () => renderChat()).subscribe();
+
+// MANAGEMENT
+async function updateMemberList() {
+  if (currentUser.rank_index < 4) {
+    document.getElementById('member-list').innerHTML = '<p style="text-align:center;color:#888">Hanya Alpha Hunter+ yang bisa mengatur anggota.</p>';
+    return;
+  }
+  const { data } = await supabase.from('users').select();
+  const el = document.getElementById('member-list');
+  el.innerHTML = '';
+  data.filter(u => u.id !== currentUser.id).forEach(u => {
+    const canManage = u.rank_index < currentUser.rank_index;
+    const div = document.createElement('div');
+    div.innerHTML = `
+      <div style="padding:16px;background:rgba(0,229,255,0.08);border-radius:12px;margin:10px 0;display:flex;justify-content:space-between;align-items:center;border:1px solid rgba(0,229,255,0.2)">
+        <div><strong>${u.display_name || u.username}</strong> <small style="color:var(--accent)">(${ranks[u.rank_index]})</small></div>
+        <div>
+          <button onclick="promote('${u.id}')" ${!canManage || u.rank_index >= 6 ? 'disabled' : ''} style="padding:8px 16px;background:var(--success);color:white;border:none;border-radius:8px">PROMOTE</button>
+          <button onclick="demote('${u.id}')" ${!canManage || u.rank_index <= 0 ? 'disabled' : ''} style="padding:8px 16px;background:#f59e0b;color:black;border:none;border-radius:8px">DEMOTE</button>
+        </div>
+      </div>`;
+    el.appendChild(div);
+  });
+}
+
+window.promote = async (id) => {
+  const { data: user } = await supabase.from('users').select().eq('id', id).single();
+  if (user.rank_index >= currentUser.rank_index || user.rank_index >= 6) return showNotif("Tidak punya wewenang!", "danger");
+  await supabase.from('users').update({ rank_index: user.rank_index + 1 }).eq('id', id);
+  showNotif(`${user.display_name || user.username} naik pangkat!`, "success");
+  updateMemberList();
+};
+
+window.demote = async (id) => {
+  const { data: user } = await supabase.from('users').select().eq('id', id).single();
+  if (user.rank_index >= currentUser.rank_index || user.rank_index <= 0) return showNotif("Tidak punya wewenang!", "danger");
+  await supabase.from('users').update({ rank_index: user.rank_index - 1 }).eq('id', id);
+  showNotif(`${user.display_name || user.username} turun pangkat!`, "danger");
+  updateMemberList();
+};
+
+// VOICE RADIO
+async function initVoiceRadio() {
+  document.getElementById('voice-radio').style.display = 'block';
+  audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioContext.createAnalyser();
+  analyser.fftSize = 1024;
+  drawWaveform();
+
+  channel = supabase.channel('radio-wolf');
+
+  channel.on('presence', { event: 'sync' }, () => {
+    const users = Object.values(channel.presenceState()).flat().map(p => p.display_name || p.username).filter(Boolean);
+    const el = document.getElementById('online-users');
+    el.innerHTML = users.length ? users.map(name => `<div><span style="color:var(--online)">●</span> ${name}</div>`).join('') : '<p style="color:#666">No pack online...</p>';
+  }).subscribe(async (status) => {
+    if (status === 'SUBSCRIBED') {
+      await channel.track({ display_name: currentUser.display_name || currentUser.username });
+      document.getElementById('radio-status').textContent = '[ONLINE]';
+      document.getElementById('radio-status').style.color = '#00ff9d';
+      showNotif("Radio Wolf siap!", "success");
+    }
+  });
+}
+
+function drawWaveform() {
+  const canvas = document.getElementById('waveform');
+  const ctx = canvas.getContext('2d');
+  const draw = () => {
+    if (analyser) {
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteTimeDomainData(data);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = isTalking ? '#00ff9d' : '#00e5ff';
+      ctx.beginPath();
+      const slice = canvas.width / data.length;
+      let x = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = data[i] / 128.0;
+        const y = v * canvas.height / 2;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        x += slice;
+      }
+      ctx.lineTo(canvas.width, canvas.height / 2);
+      ctx.stroke();
+    }
+    requestAnimationFrame(draw);
+  };
+  draw();
+}
+
+async function getMic() {
+  if (localStream) return localStream;
+  localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  const source = audioContext.createMediaStreamSource(localStream);
+  source.connect(analyser);
+  return localStream;
+}
+
+async function startTalking() {
+  if (isTalking) return;
+  isTalking = true;
+  document.getElementById('voice-radio').classList.add('transmitting');
+  document.getElementById('ptt-btn').innerHTML = '● TRANSMIT ●';
+  document.getElementById('radio-status').textContent = '[TRANSMITTING]';
+
+  try {
+    const stream = await getMic();
+    const presence = channel.presenceState();
+    for (const userId in presence) {
+      if (userId !== currentUser.id.toString() && !peers[userId]) {
+        const peer = new SimplePeer({ initiator: true, stream, trickle: false });
+        peer.on('signal', data => channel.send({ type: 'broadcast', event: 'signal', payload: { from: currentUser.id, to: userId, signal: data } }));
+        peer.on('stream', s => {
+          const audio = new Audio();
+          audio.srcObject = s;
+          audio.play();
+        });
+        peers[userId] = peer;
+      }
+    }
+  } catch (e) {
+    stopTalking();
+    showNotif("Mic ditolak!", "danger");
+  }
+}
+
+function stopTalking() {
+  if (!isTalking) return;
+  isTalking = false;
+  document.getElementById('voice-radio').classList.remove('transmitting');
+  document.getElementById('ptt-btn').innerHTML = 'HOLD<br>TO<br>TALK';
+  document.getElementById('radio-status').textContent = '[ONLINE]';
+  if (localStream) localStream.getAudioTracks()[0].enabled = false;
+}
+
+const ptt = document.getElementById('ptt-btn');
+ptt.addEventListener('pointerdown', startTalking);
+ptt.addEventListener('pointerup', stopTalking);
+ptt.addEventListener('pointerleave', stopTalking);
+ptt.addEventListener('touchstart', e => { e.preventDefault(); startTalking(); });
+ptt.addEventListener('touchend', stopTalking);
+
+document.getElementById('mute-btn').onclick = () => {
+  isMuted = !isMuted;
+  document.getElementById('mute-btn').classList.toggle('muted', isMuted);
+  document.getElementById('mute-btn').textContent = isMuted ? 'UNMUTE' : 'MUTE';
+  if (localStream) localStream.getAudioTracks()[0].enabled = !isMuted;
+};
+
+function cleanupVoice() {
+  if (channel) channel.untrack();
+  Object.values(peers).forEach(p => p.destroy());
+  peers = {};
+  if (localStream) localStream.getTracks().forEach(t => t.stop());
+  localStream = null;
+}
+</script>
+</body>
+</html>
